@@ -1,0 +1,116 @@
+openapi: 3.0.3
+info:
+  title: Multiple Shipping Options module (SHOP-ST-030)
+  description: Checkout with a required shipping method, and the order detail that now reports it (SpurQuality SNKD-ST-031).
+  version: 1.0.0
+servers:
+  - url: http://localhost:5000
+paths:
+  /api/cart/{sessionId}/checkout:
+    post:
+      operationId: checkoutCart
+      summary: Place an order for the session's cart
+      description: >
+        Authentication is optional. With a valid token the order is saved to the user's history;
+        otherwise it is a guest checkout. The coupon discounts the product subtotal, then shipping is added.
+        Shipping costs: standard 0, express 15. The empty-cart check runs before shipping validation,
+        and shipping validation before coupon validation.
+      tags: [Cart]
+      security:
+        - {}
+        - bearerAuth: []
+      parameters:
+        - { name: sessionId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [shippingMethod]
+              properties:
+                shippingMethod: { type: string, enum: [standard, express] }
+                coupon:
+                  type: string
+                  nullable: true
+                  description: SAVE10 or SAVE20, case-insensitive and trimmed. Blank or null means no coupon.
+      responses:
+        "200":
+          description: Order placed and cart emptied
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [orderId, subtotal, discount, shippingMethod, shippingCost, total, coupon]
+                properties:
+                  orderId: { type: string }
+                  subtotal: { type: number }
+                  discount: { type: number }
+                  shippingMethod: { type: string, enum: [standard, express] }
+                  shippingCost: { type: number }
+                  total: { type: number }
+                  coupon: { type: string, nullable: true }
+        "400":
+          description: "Cart is empty, Shipping method is required, Invalid shipping method, or Invalid coupon code"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+  /api/orders/{orderId}:
+    get:
+      operationId: getOrder
+      summary: Get one of the logged-in user's orders
+      tags: [Orders]
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: orderId, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: The order
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [orderId, userId, items, subtotal, discount, total, coupon, placedAt]
+                properties:
+                  orderId: { type: string }
+                  userId: { type: integer }
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        productId: { type: integer }
+                        quantity: { type: integer }
+                        name: { type: string }
+                        image: { type: string }
+                        price: { type: number }
+                        lineTotal: { type: number }
+                  subtotal: { type: number }
+                  discount: { type: number }
+                  shippingMethod: { type: string, enum: [standard, express] }
+                  shippingCost: { type: number }
+                  total: { type: number }
+                  coupon: { type: string, nullable: true }
+                  placedAt: { type: integer, description: Milliseconds since the epoch }
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404":
+          description: Order not found
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string }

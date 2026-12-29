@@ -1,6 +1,6 @@
-export function buildOrder({ orderId, userId, items, subtotal, total, coupon, placedAt = Date.now() }) {
-  const discount = Number((subtotal - total).toFixed(2));
-  return { orderId, userId, items, subtotal, discount, total, coupon: coupon || null, placedAt };
+export function buildOrder({ orderId, userId, items, subtotal, total, coupon, shippingMethod = null, shippingCost = 0, placedAt = Date.now() }) {
+  const discount = Number((subtotal + shippingCost - total).toFixed(2));
+  return { orderId, userId, items, subtotal, discount, ...(shippingMethod && { shippingMethod, shippingCost }), total, coupon: coupon || null, placedAt };
 }
 
 export function toOrderSummary(order) {

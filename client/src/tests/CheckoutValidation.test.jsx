@@ -3,7 +3,9 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Routes, Route } from "react-router-dom";
 
-vi.mock("../api/client.js", () => ({ checkout: vi.fn(), getOrder: vi.fn() }));
+vi.mock("../api/client.js", () => ({
+  getCart: vi.fn(() => Promise.resolve({ items: [], total: 0 })), checkout: vi.fn(), getOrder: vi.fn()
+}));
 
 import { checkout, getOrder } from "../api/client.js";
 import Checkout from "../pages/Checkout.jsx";
@@ -23,6 +25,7 @@ async function fill(overrides = {}) {
   for (const [id, value] of Object.entries(values)) {
     if (value) await userEvent.type(screen.getByTestId(id), value);
   }
+  await userEvent.click(screen.getByTestId("shipping-standard"));
   await userEvent.click(screen.getByTestId("place-order"));
 }
 

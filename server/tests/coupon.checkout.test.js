@@ -15,7 +15,7 @@ describe("POST /api/cart/:sessionId/checkout with coupons", () => {
   it("AC1: SAVE10 on a $799 cart -> 719.1", async () => {
     const s = newSession();
     await cartWithGalaxy(s);
-    const res = await checkout(s).send({ coupon: "SAVE10" });
+    const res = await checkout(s).send({ coupon: "SAVE10", shippingMethod: "standard" });
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({ subtotal: 799, discount: 79.9, total: 719.1, coupon: "SAVE10" });
     expect(res.body.orderId).toMatch(/^ORD-/);
@@ -24,7 +24,7 @@ describe("POST /api/cart/:sessionId/checkout with coupons", () => {
   it("AC2: SAVE20 on a $799 cart -> 639.2", async () => {
     const s = newSession();
     await cartWithGalaxy(s);
-    const res = await checkout(s).send({ coupon: "SAVE20" });
+    const res = await checkout(s).send({ coupon: "SAVE20", shippingMethod: "standard" });
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({ total: 639.2, discount: 159.8, coupon: "SAVE20" });
   });
@@ -32,7 +32,7 @@ describe("POST /api/cart/:sessionId/checkout with coupons", () => {
   it("AC3: lowercase code behaves like SAVE10 and is echoed normalized", async () => {
     const s = newSession();
     await cartWithGalaxy(s);
-    const res = await checkout(s).send({ coupon: "save10" });
+    const res = await checkout(s).send({ coupon: "save10", shippingMethod: "standard" });
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({ total: 719.1, coupon: "SAVE10" });
   });
@@ -40,7 +40,7 @@ describe("POST /api/cart/:sessionId/checkout with coupons", () => {
   it("AC4: invalid code -> 400 and the order is not placed (cart kept)", async () => {
     const s = newSession();
     await cartWithGalaxy(s);
-    const res = await checkout(s).send({ coupon: "BADCODE" });
+    const res = await checkout(s).send({ coupon: "BADCODE", shippingMethod: "standard" });
     expect(res.status).toBe(400);
     expect(res.body).toEqual({ error: "Invalid coupon code" });
 
@@ -52,7 +52,7 @@ describe("POST /api/cart/:sessionId/checkout with coupons", () => {
   it("no coupon -> full price, null coupon, zero discount", async () => {
     const s = newSession();
     await cartWithGalaxy(s);
-    const res = await checkout(s).send({});
+    const res = await checkout(s).send({ shippingMethod: "standard" });
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({ total: 799, discount: 0, coupon: null });
   });
@@ -60,22 +60,22 @@ describe("POST /api/cart/:sessionId/checkout with coupons", () => {
   it("blank coupon is treated as no coupon", async () => {
     const s = newSession();
     await cartWithGalaxy(s);
-    const res = await checkout(s).send({ coupon: "" });
+    const res = await checkout(s).send({ coupon: "", shippingMethod: "standard" });
     expect(res.body).toMatchObject({ total: 799, coupon: null });
   });
 
-  it("works when the request has no body at all", async () => {
+  it("rejects a request with no body because a shipping method is required", async () => {
     const s = newSession();
     await cartWithGalaxy(s);
     const res = await checkout(s);
-    expect(res.status).toBe(200);
-    expect(res.body.total).toBe(799);
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe("Shipping method is required");
   });
 
   it("rejects a non-string coupon with 400", async () => {
     const s = newSession();
     await cartWithGalaxy(s);
-    const res = await checkout(s).send({ coupon: 123 });
+    const res = await checkout(s).send({ coupon: 123, shippingMethod: "standard" });
     expect(res.status).toBe(400);
     expect(res.body.error).toBe("Invalid coupon code");
   });
@@ -83,13 +83,13 @@ describe("POST /api/cart/:sessionId/checkout with coupons", () => {
   it("empties the cart after a successful discounted checkout", async () => {
     const s = newSession();
     await cartWithGalaxy(s);
-    await checkout(s).send({ coupon: "SAVE10" });
+    await checkout(s).send({ coupon: "SAVE10", shippingMethod: "standard" });
     const cart = await request(app).get(`/api/cart/${s}`);
     expect(cart.body.items).toEqual([]);
   });
 
   it("rejects checkout of an empty cart even with a valid coupon", async () => {
-    const res = await checkout(newSession()).send({ coupon: "SAVE10" });
+    const res = await checkout(newSession()).send({ coupon: "SAVE10", shippingMethod: "standard" });
     expect(res.status).toBe(400);
     expect(res.body.error).toBe("Cart is empty");
   });
@@ -97,14 +97,14 @@ describe("POST /api/cart/:sessionId/checkout with coupons", () => {
   it("does not stack coupons: a combined code is invalid", async () => {
     const s = newSession();
     await cartWithGalaxy(s, 2);
-    const res = await checkout(s).send({ coupon: "SAVE10,SAVE20" });
+    const res = await checkout(s).send({ coupon: "SAVE10,SAVE20", shippingMethod: "standard" });
     expect(res.status).toBe(400);
   });
 
   it("applies the discount to the whole subtotal for multiple units", async () => {
     const s = newSession();
     await cartWithGalaxy(s, 2);
-    const res = await checkout(s).send({ coupon: "SAVE10" });
+    const res = await checkout(s).send({ coupon: "SAVE10", shippingMethod: "standard" });
     expect(res.body).toMatchObject({ subtotal: 1598, total: 1438.2 });
   });
 });

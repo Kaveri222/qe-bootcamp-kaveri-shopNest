@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { getOrder } from "../api/client.js";
 import { formatOrderDate, formatMoney } from "../utils/orderFormat.js";
+import { SHIPPING_METHODS } from "../utils/shipping.js";
 
 export default function OrderDetail() {
   const { orderId } = useParams();
@@ -42,6 +43,11 @@ export default function OrderDetail() {
           {order.discount > 0 && (
             <p data-testid="order-detail-discount">
               Discount{order.coupon ? ` (${order.coupon})` : ""}: -{formatMoney(order.discount)}
+            </p>
+          )}
+          {order.shippingMethod && (
+            <p data-testid="order-detail-shipping">
+              Shipping ({SHIPPING_METHODS[order.shippingMethod]?.label}): {formatMoney(order.shippingCost)}
             </p>
           )}
           <p data-testid="order-detail-total"><strong>Total: {formatMoney(order.total)}</strong></p>

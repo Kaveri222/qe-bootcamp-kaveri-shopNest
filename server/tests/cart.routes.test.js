@@ -72,7 +72,7 @@ describe("cart routes", () => {
     it("SAVE20 on multiple items reports subtotal, discount and total consistently", async () => {
       const s = newSession();
       await add(s, 1, 2);
-      const res = await request(app).post(`/api/cart/${s}/checkout`).send({ coupon: " save20 " });
+      const res = await request(app).post(`/api/cart/${s}/checkout`).send({ coupon: " save20 ", shippingMethod: "standard" });
       expect(res.status).toBe(200);
       expect(res.body).toMatchObject({ subtotal: 1598, discount: 319.6, total: 1278.4, coupon: "SAVE20" });
       expect(res.body.subtotal - res.body.discount).toBeCloseTo(res.body.total, 2);
@@ -81,22 +81,22 @@ describe("cart routes", () => {
     it("whitespace-only coupon is treated as no coupon", async () => {
       const s = newSession();
       await add(s, 3, 1);
-      const res = await request(app).post(`/api/cart/${s}/checkout`).send({ coupon: "   " });
+      const res = await request(app).post(`/api/cart/${s}/checkout`).send({ coupon: "   ", shippingMethod: "standard" });
       expect(res.body).toMatchObject({ subtotal: 299, discount: 0, total: 299, coupon: null });
     });
 
     it("null coupon is treated as no coupon", async () => {
       const s = newSession();
       await add(s, 3, 1);
-      const res = await request(app).post(`/api/cart/${s}/checkout`).send({ coupon: null });
+      const res = await request(app).post(`/api/cart/${s}/checkout`).send({ coupon: null, shippingMethod: "standard" });
       expect(res.body).toMatchObject({ discount: 0, coupon: null });
     });
 
     it("a second checkout of the same session fails with Cart is empty", async () => {
       const s = newSession();
       await add(s, 1, 1);
-      await request(app).post(`/api/cart/${s}/checkout`).send({});
-      const res = await request(app).post(`/api/cart/${s}/checkout`).send({});
+      await request(app).post(`/api/cart/${s}/checkout`).send({ shippingMethod: "standard" });
+      const res = await request(app).post(`/api/cart/${s}/checkout`).send({ shippingMethod: "standard" });
       expect(res.status).toBe(400);
       expect(res.body.error).toBe("Cart is empty");
     });

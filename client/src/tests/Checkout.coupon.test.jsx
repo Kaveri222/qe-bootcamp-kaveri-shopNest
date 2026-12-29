@@ -3,7 +3,9 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 
-vi.mock("../api/client.js", () => ({ checkout: vi.fn() }));
+vi.mock("../api/client.js", () => ({
+  getCart: vi.fn(() => Promise.resolve({ items: [], total: 0 })), checkout: vi.fn()
+}));
 
 import { checkout } from "../api/client.js";
 import Checkout from "../pages/Checkout.jsx";
@@ -15,6 +17,7 @@ async function fillForm(user, coupon) {
   await user.type(screen.getByTestId("checkout-card"), "4111111111111111");
   await user.type(screen.getByTestId("checkout-month"), "12");
   await user.type(screen.getByTestId("checkout-year"), "2030");
+  await user.click(screen.getByTestId("shipping-standard"));
   if (coupon) await user.type(screen.getByTestId("coupon-input"), coupon);
 }
 
@@ -44,9 +47,9 @@ describe("Checkout coupon field", () => {
     await user.click(screen.getByTestId("place-order"));
 
     expect(await screen.findByTestId("order-confirmation")).toBeInTheDocument();
-    expect(checkout).toHaveBeenCalledWith(expect.any(String), "SAVE10");
+    expect(checkout).toHaveBeenCalledWith(expect.any(String), "SAVE10", "standard");
     expect(screen.getByTestId("order-total")).toHaveTextContent("Total paid: $719.1");
-    expect(screen.getByTestId("order-discount")).toHaveTextContent("Coupon SAVE10 applied: -$79.9");
+    expect(screen.getByTestId("order-discount")).toHaveTextContent("Coupon SAVE10 applied: -$79.90");
   });
 
   it("AC2: SAVE20 shows the 20% discounted total", async () => {
@@ -65,7 +68,7 @@ describe("Checkout coupon field", () => {
     await user.click(screen.getByTestId("place-order"));
 
     await screen.findByTestId("order-confirmation");
-    expect(checkout).toHaveBeenCalledWith(expect.any(String), "save10");
+    expect(checkout).toHaveBeenCalledWith(expect.any(String), "save10", "standard");
     expect(screen.getByTestId("order-total")).toHaveTextContent("$719.1");
   });
 
@@ -80,14 +83,14 @@ describe("Checkout coupon field", () => {
     expect(screen.getByTestId("coupon-input")).toHaveValue("BADCODE");
   });
 
-  it("shows no discount line when no coupon was used", async () => {
+  it("shows a zero discount line when no coupon was used", async () => {
     checkout.mockResolvedValue(order());
     const user = setup();
     await fillForm(user);
     await user.click(screen.getByTestId("place-order"));
 
     expect(await screen.findByTestId("order-total")).toHaveTextContent("$799");
-    expect(screen.queryByTestId("order-discount")).not.toBeInTheDocument();
+    expect(screen.getByTestId("order-discount")).toHaveTextContent("Discount: -$0.00");
   });
 
   it("clears a previous coupon error after a successful retry", async () => {

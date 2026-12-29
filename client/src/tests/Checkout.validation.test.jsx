@@ -3,7 +3,9 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 
-vi.mock("../api/client.js", () => ({ checkout: vi.fn() }));
+vi.mock("../api/client.js", () => ({
+  getCart: vi.fn(() => Promise.resolve({ items: [], total: 0 })), checkout: vi.fn()
+}));
 
 import { checkout } from "../api/client.js";
 import Checkout from "../pages/Checkout.jsx";
@@ -15,6 +17,7 @@ async function fillForm(user, card = "4111111111111111") {
   if (card) await user.type(screen.getByTestId("checkout-card"), card);
   await user.type(screen.getByTestId("checkout-month"), "12");
   await user.type(screen.getByTestId("checkout-year"), "2030");
+  await user.click(screen.getByTestId("shipping-standard"));
 }
 
 function setup() {

@@ -4,6 +4,7 @@ import { getProductById } from "../data/products.js";
 import { getUserIdFromAuthHeader } from "../utils/auth.js";
 import { buildOrder } from "../utils/orders.js";
 import { saveOrder } from "../data/orders.js";
+import { getShippingMethod } from "../utils/shipping.js";
 
 const router = Router();
 
@@ -61,22 +62,24 @@ router.post("/:sessionId/update", (req, res) => {
 });
 
 router.post("/:sessionId/checkout", (req, res) => {
-  const { coupon } = req.body || {};
+  const { coupon, shippingMethod } = req.body || {};
   const cart = getCart(req.params.sessionId);
   if (cart.length === 0) {
     return res.status(400).json({ error: "Cart is empty" });
   }
   try {
     const subtotal = calculateTotal(cart);
-    const total = applyDiscount(subtotal, coupon);
+    const shippingCost = getShippingMethod(shippingMethod).cost;
+    // Shipping is added after the discount, so coupons only reduce the product subtotal.
+    const total = Number((applyDiscount(subtotal, coupon) + shippingCost).toFixed(2));
     const couponCode = typeof coupon === "string" ? coupon.trim().toUpperCase() : "";
     const orderId = `ORD-${Date.now()}-${++orderSeq}`;
     const userId = getUserIdFromAuthHeader(req.headers.authorization);
     // Guest checkouts (no valid token) are not persisted and never appear in Order History.
-    const order = buildOrder({ orderId, userId, items: enrichCart(cart), subtotal, total, coupon: couponCode });
+    const order = buildOrder({ orderId, userId, items: enrichCart(cart), subtotal, total, coupon: couponCode, shippingMethod, shippingCost });
     if (userId !== null) saveOrder(order);
     sessionCarts[req.params.sessionId] = [];
-    res.json({ orderId, subtotal, discount: order.discount, total, coupon: order.coupon });
+    res.json({ orderId, subtotal, discount: order.discount, shippingMethod, shippingCost, total, coupon: order.coupon });
   } catch (err) {
     res.status(400).json({ error: err.message });
   }

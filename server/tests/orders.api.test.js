@@ -11,7 +11,7 @@ async function placeOrder({ headers = {}, coupon, items = [[1, 2]] } = {}) {
   for (const [productId, quantity] of items) {
     await request(app).post(`/api/cart/${session}/add`).send({ productId, quantity });
   }
-  return request(app).post(`/api/cart/${session}/checkout`).set(headers).send({ coupon });
+  return request(app).post(`/api/cart/${session}/checkout`).set(headers).send({ coupon, shippingMethod: "standard" });
 }
 
 beforeEach(() => clearOrders());

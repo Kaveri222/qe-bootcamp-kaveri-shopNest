@@ -50,10 +50,10 @@ export const removeFromCart = (sessionId, productId) =>
     body: JSON.stringify({ productId })
   });
 
-export const checkout = (sessionId, coupon) =>
+export const checkout = (sessionId, coupon, shippingMethod) =>
   request(`/cart/${sessionId}/checkout`, {
     method: "POST",
-    body: JSON.stringify({ coupon })
+    body: JSON.stringify({ coupon, shippingMethod })
   });
 
 export const getReviews = (productId) => request(`/products/${productId}/reviews`);

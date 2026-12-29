@@ -1,8 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { checkout } from "../api/client.js";
+import { checkout, getCart } from "../api/client.js";
 import { getSessionId, getUser } from "../utils/session.js";
 import { notifyCartChanged, nextCartSeq } from "../utils/cartEvents.js";
+import { SHIPPING_METHODS } from "../utils/shipping.js";
+import { formatMoney } from "../utils/orderFormat.js";
 
 const initialForm = {
   fullName: "",
@@ -11,14 +13,21 @@ const initialForm = {
   cardNumber: "",
   expMonth: "",
   expYear: "",
-  coupon: ""
+  coupon: "",
+  shippingMethod: ""
 };
 
 export default function Checkout() {
   const [form, setForm] = useState(initialForm);
   const [order, setOrder] = useState(null);
   const [error, setError] = useState("");
+  const [subtotal, setSubtotal] = useState(null);
   const loggedIn = Boolean(getUser());
+  const shipping = SHIPPING_METHODS[form.shippingMethod];
+
+  useEffect(() => {
+    getCart(getSessionId()).then((cart) => setSubtotal(cart.total)).catch(() => {});
+  }, []);
 
   const handleChange = (field) => (e) => setForm({ ...form, [field]: e.target.value });
 
@@ -26,7 +35,7 @@ export default function Checkout() {
     e.preventDefault();
     setError("");
 
-    if (!form.fullName || !form.country || !form.city || !form.cardNumber || !form.expMonth || !form.expYear) {
+    if (!form.fullName || !form.country || !form.city || !form.cardNumber || !form.expMonth || !form.expYear || !form.shippingMethod) {
       setError("Please fill in all required fields");
       return;
     }
@@ -37,7 +46,7 @@ export default function Checkout() {
 
     try {
       const seq = nextCartSeq();
-      const result = await checkout(getSessionId(), form.coupon);
+      const result = await checkout(getSessionId(), form.coupon, form.shippingMethod);
       setOrder({ ...result, fullName: form.fullName, city: form.city, country: form.country });
       notifyCartChanged({ items: [], total: 0 }, seq);
     } catch (err) {
@@ -52,12 +61,14 @@ export default function Checkout() {
           <h2>Order Confirmed</h2>
           <p data-testid="order-id">Order ID: {order.orderId}</p>
           <p>Ship to: {order.fullName}, {order.city}, {order.country}</p>
-          {order.coupon && (
-            <p data-testid="order-discount">
-              Coupon {order.coupon} applied: -${order.discount}
-            </p>
-          )}
-          <p data-testid="order-total">Total paid: ${order.total}</p>
+          <p data-testid="order-subtotal">Subtotal: {formatMoney(order.subtotal)}</p>
+          <p data-testid="order-discount">
+            {order.coupon ? `Coupon ${order.coupon} applied` : "Discount"}: -{formatMoney(order.discount)}
+          </p>
+          <p data-testid="order-shipping">
+            Shipping ({SHIPPING_METHODS[order.shippingMethod]?.label}): {formatMoney(order.shippingCost)}
+          </p>
+          <p data-testid="order-total">Total paid: {formatMoney(order.total)}</p>
           {loggedIn && (
             <Link to={`/orders/${order.orderId}`} data-testid="view-order-link">View in My Orders</Link>
           )}
@@ -112,6 +123,31 @@ export default function Checkout() {
             Coupon (optional)
             <input data-testid="coupon-input" placeholder="SAVE10" value={form.coupon} onChange={handleChange("coupon")} />
           </label>
+          <fieldset className="shipping-options" data-testid="shipping-options">
+            <legend>Shipping Method</legend>
+            {Object.entries(SHIPPING_METHODS).map(([key, method]) => (
+              <label key={key}>
+                <input
+                  type="radio"
+                  name="shippingMethod"
+                  data-testid={`shipping-${key}`}
+                  value={key}
+                  checked={form.shippingMethod === key}
+                  onChange={handleChange("shippingMethod")}
+                />
+                {method.label}: {method.cost ? formatMoney(method.cost) : "Free"} ({method.window})
+              </label>
+            ))}
+          </fieldset>
+          {subtotal !== null && (
+            <div data-testid="checkout-summary">
+              <p data-testid="checkout-subtotal">Subtotal: {formatMoney(subtotal)}</p>
+              <p data-testid="checkout-shipping-cost">Shipping: {shipping ? formatMoney(shipping.cost) : "Select a method"}</p>
+              <p data-testid="checkout-total">
+                <strong>Total before discounts: {formatMoney(subtotal + (shipping?.cost || 0))}</strong>
+              </p>
+            </div>
+          )}
           <button data-testid="place-order" type="submit">Place Order</button>
         </form>
         {error && <p data-testid="checkout-error">{error}</p>}

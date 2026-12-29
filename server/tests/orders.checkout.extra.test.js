@@ -11,7 +11,7 @@ async function checkout(headers, items, coupon) {
   for (const [productId, quantity] of items) {
     await request(app).post(`/api/cart/${session}/add`).send({ productId, quantity });
   }
-  return request(app).post(`/api/cart/${session}/checkout`).set(headers).send({ coupon });
+  return request(app).post(`/api/cart/${session}/checkout`).set(headers).send({ coupon, shippingMethod: "standard" });
 }
 
 beforeEach(() => clearOrders());
@@ -29,7 +29,7 @@ describe("checkout response", () => {
   });
 
   it("rejects an empty cart without saving anything", async () => {
-    const res = await request(app).post(`/api/cart/${sid()}/checkout`).set(auth(1)).send({});
+    const res = await request(app).post(`/api/cart/${sid()}/checkout`).set(auth(1)).send({ shippingMethod: "standard" });
     expect(res.status).toBe(400);
     const list = await request(app).get("/api/orders").set(auth(1));
     expect(list.body.orders).toEqual([]);
@@ -38,8 +38,8 @@ describe("checkout response", () => {
   it("empties the cart after a successful checkout so it cannot be re-submitted", async () => {
     const session = sid();
     await request(app).post(`/api/cart/${session}/add`).send({ productId: 1, quantity: 1 });
-    await request(app).post(`/api/cart/${session}/checkout`).set(auth(1)).send({});
-    const again = await request(app).post(`/api/cart/${session}/checkout`).set(auth(1)).send({});
+    await request(app).post(`/api/cart/${session}/checkout`).set(auth(1)).send({ shippingMethod: "standard" });
+    const again = await request(app).post(`/api/cart/${session}/checkout`).set(auth(1)).send({ shippingMethod: "standard" });
     expect(again.status).toBe(400);
     const list = await request(app).get("/api/orders").set(auth(1));
     expect(list.body.orders).toHaveLength(1);

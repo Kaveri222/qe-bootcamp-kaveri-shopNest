@@ -682,6 +682,18 @@ form {
   font-weight: 600;
 }
 
+.shipping-options {
+  border: 1px solid #ccc;
+  border-radius: 4px;
+}
+
+.checkout-form .shipping-options label {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  font-weight: 400;
+}
+
 .checkout-row {
   display: flex;
   gap: 12px;
